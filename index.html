@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#14324f">
+<title>PI Count</title>
+<style>
+  :root{
+    --ink:#10202f; --muted:#5b6b7a; --bg:#eef2f5; --card:#fff; --line:#d5dde4;
+    --navy:#14324f; --blue:#1f6fb5; --green:#1c8a4a; --amber:#c77700; --red:#c0392b;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; height:100%}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink);
+       display:flex; flex-direction:column; user-select:none; -webkit-user-select:none}
+  button{font:inherit; border:0; border-radius:10px; cursor:pointer; touch-action:manipulation}
+  button:disabled{opacity:.4}
+  header{background:var(--navy); color:#fff; display:flex; align-items:center; gap:10px; padding:8px 10px; flex:none}
+  header .t{font-weight:700; font-size:18px}
+  header .sub{font-size:13px; opacity:.8; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  #menuBtn{background:rgba(255,255,255,.15); color:#fff; width:44px; height:40px; font-size:22px}
+
+  .locbar{background:var(--blue); color:#fff; padding:8px 12px; flex:none; transition:background .2s}
+  .locbar.empty{background:#7d8b98}
+  .locbar .lbl{font-size:11px; letter-spacing:.12em; opacity:.85}
+  .locbar .val{font-size:28px; font-weight:800; line-height:1.15; word-break:break-all}
+  .locbar.flash{background:var(--green)}
+
+  main{flex:1; overflow:auto; padding:10px; display:flex; flex-direction:column; gap:10px}
+  .prompt{background:var(--card); border:2px dashed var(--line); border-radius:12px; padding:18px 12px; text-align:center}
+  .prompt .big{font-size:24px; font-weight:800}
+  .prompt .small{color:var(--muted); font-size:14px; margin-top:4px}
+
+  .qty{background:var(--card); border:3px solid var(--amber); border-radius:12px; padding:10px}
+  .qty .item{font-size:24px; font-weight:800; word-break:break-all}
+  .qty .desc{color:var(--muted); font-size:14px; min-height:0}
+  .qty .prior{font-size:13px; color:var(--amber); font-weight:600; margin-top:2px}
+  .qtyrow{display:flex; align-items:center; gap:8px; margin:8px 0}
+  .qtyrow .lab{font-size:14px; color:var(--muted)}
+  .qtydisp{flex:1; font-size:40px; font-weight:800; text-align:right; background:#fff7e8; border-radius:8px; padding:2px 12px; min-height:56px}
+  .qtydisp.empty{color:#c9b28a}
+  .keypad{display:grid; grid-template-columns:repeat(4,1fr); gap:6px}
+  .keypad button{height:56px; font-size:26px; font-weight:700; background:#e7edf2; color:var(--ink)}
+  .keypad button:active{background:#c9d6e1}
+  .keypad .save{grid-row:span 2; height:auto; background:var(--green); color:#fff; font-size:20px}
+  .keypad .zero{grid-column:span 2}
+  .keypad .fn{font-size:18px; background:#d9e1e8}
+  .cancelItem{margin-top:8px; width:100%; height:40px; background:transparent; color:var(--red); font-size:15px; font-weight:600}
+
+  .actions{display:flex; gap:8px}
+  .actions button{flex:1; height:52px; font-weight:700; font-size:16px}
+  #newLocBtn{background:var(--navy); color:#fff}
+  #undoBtn{background:#e2e7ec; color:var(--ink); flex:.6}
+
+  .scanrow{display:flex; gap:6px; align-items:center}
+  #scan{flex:1; height:40px; border:1px solid var(--line); border-radius:8px; padding:0 10px; font-size:16px; background:#fff; color:var(--ink)}
+  #scan:focus{outline:2px solid var(--blue)}
+  #kbBtn{width:48px; height:40px; background:#e2e7ec; font-size:20px}
+  .scanhint{font-size:12px; color:var(--muted)}
+
+  .listhead{display:flex; justify-content:space-between; font-size:13px; color:var(--muted); font-weight:600; padding:0 2px}
+  .rows{background:var(--card); border-radius:12px; overflow:hidden}
+  .row{display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .l{flex:1; min-width:0}
+  .row .i{font-weight:700; word-break:break-all}
+  .row .d{font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .row .q{font-size:22px; font-weight:800}
+  .row.new{animation:hl 1.2s ease-out}
+  @keyframes hl{from{background:#d8f3e2} to{background:#fff}}
+  .emptyrow{padding:14px; color:var(--muted); text-align:center; font-size:14px}
+
+  #toast{position:fixed; left:10px; right:10px; bottom:14px; padding:12px 14px; border-radius:10px; color:#fff; font-weight:700;
+         font-size:16px; box-shadow:0 6px 20px rgba(0,0,0,.25); opacity:0; transform:translateY(20px); transition:.2s; pointer-events:none; z-index:50}
+  #toast.show{opacity:1; transform:none}
+  #toast.ok{background:var(--green)} #toast.warn{background:var(--amber)} #toast.err{background:var(--red)} #toast.info{background:var(--navy)}
+
+  #modal{position:fixed; inset:0; background:rgba(10,20,30,.55); display:flex; align-items:flex-end; z-index:40}
+  #modal[hidden]{display:none}
+  .sheet{background:#fff; width:100%; max-height:92vh; overflow:auto; border-radius:16px 16px 0 0; padding:16px; user-select:text; -webkit-user-select:text}
+  .sheet h2{margin:0 0 10px; font-size:20px}
+  .sheet p{margin:6px 0; font-size:15px; line-height:1.4}
+  .sheet .btns{display:flex; flex-direction:column; gap:8px; margin-top:12px}
+  .sheet .btns button{height:50px; font-size:16px; font-weight:700; background:#e2e7ec; color:var(--ink)}
+  .sheet .btns .primary{background:var(--blue); color:#fff}
+  .sheet .btns .go{background:var(--green); color:#fff}
+  .sheet .btns .danger{background:var(--red); color:#fff}
+  .sheet label{display:block; font-size:13px; color:var(--muted); font-weight:600; margin:10px 0 4px}
+  .sheet input[type=text]{width:100%; height:46px; font-size:18px; border:1px solid var(--line); border-radius:8px; padding:0 10px}
+  .sheet .check{display:flex; align-items:center; gap:10px; font-size:15px; margin:10px 0; color:var(--ink); font-weight:500}
+  .sheet .check input{width:22px; height:22px}
+  .sheet ol{padding-left:20px; font-size:14px; line-height:1.5}
+  .sheet code{background:#eef2f5; padding:1px 5px; border-radius:4px}
+  .stat{display:flex; gap:8px; margin:8px 0}
+  .stat div{flex:1; background:#eef2f5; border-radius:10px; padding:10px; text-align:center}
+  .stat b{display:block; font-size:24px}
+  .grp{font-weight:800; background:#eef2f5; padding:8px 12px; display:flex; justify-content:space-between}
+  .menu button{text-align:left; padding:0 16px}
+</style>
+</head>
+<body>
+<header>
+  <div class="t">PI Count</div>
+  <div class="sub" id="sub"></div>
+  <button id="menuBtn" aria-label="Menu">☰</button>
+</header>
+
+<div class="locbar empty" id="locBar">
+  <div class="lbl">LOCATION</div>
+  <div class="val" id="locVal">—</div>
+</div>
+
+<main id="main">
+  <div class="prompt" id="prompt"></div>
+
+  <div class="qty" id="qtyPanel" hidden>
+    <div class="item" id="pItem"></div>
+    <div class="desc" id="pDesc"></div>
+    <div class="prior" id="pPrior"></div>
+    <div class="qtyrow"><span class="lab">QTY</span><div class="qtydisp" id="qtyDisp"></div></div>
+    <div class="keypad" id="keypad">
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="back" class="fn">⌫</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="clear" class="fn">C</button>
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="save" class="save">SAVE</button>
+      <button data-k="0" class="zero">0</button><button data-k=".">.</button>
+    </div>
+    <button class="cancelItem" id="cancelItem">✕ Cancel this item</button>
+  </div>
+
+  <div class="actions">
+    <button id="newLocBtn">⟳ New Location</button>
+    <button id="undoBtn">↶ Undo last</button>
+  </div>
+
+  <div>
+    <div class="scanrow">
+      <input id="scan" type="text" inputmode="none" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="Ready to scan…">
+      <button id="kbBtn" aria-label="Type a code">⌨</button>
+    </div>
+    <div class="scanhint">Pull the trigger to scan. Tap ⌨ to type a code by hand.</div>
+  </div>
+
+  <div class="listhead"><span id="listTitle"></span><span id="listTotal"></span></div>
+  <div class="rows" id="rows"></div>
+</main>
+
+<div id="toast"></div>
+<div id="modal" hidden><div class="sheet" id="sheet"></div></div>
+
+<script>
+(() => {
+'use strict';
+const LS_KEY = 'picount.v1', LS_ITEMS = 'picount.items.v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const round = n => Math.round(n * 10000) / 10000;
+
+/* ---------- state ---------- */
+const defaults = () => ({
+  settings: { counter: '', warehouse: 'MAIN', upper: true, sound: true, locPattern: '' },
+  location: null, pending: null, qty: '', lines: [], seq: 1, lastNew: null
+});
+let S = defaults();
+try { const j = JSON.parse(localStorage.getItem(LS_KEY)); if (j) { S = Object.assign(defaults(), j); S.settings = Object.assign(defaults().settings, j.settings || {}); } } catch (e) {}
+let ITEMS = {};
+try { ITEMS = JSON.parse(localStorage.getItem(LS_ITEMS)) || {}; } catch (e) {}
+const hasItems = () => Object.keys(ITEMS).length > 0;
+
+function save() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+  catch (e) { toast('WARNING: could not save to device storage', 'err'); }
+}
+
+/* ---------- feedback ---------- */
+let actx = null;
+function unlockAudio() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (actx && actx.state === 'suspended') actx.resume(); }
+function tone(freq, ms, when = 0) {
+  if (!S.settings.sound || !actx) return;
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'square'; o.frequency.value = freq; g.gain.value = 0.08;
+  o.connect(g); g.connect(actx.destination);
+  const t = actx.currentTime + when; o.start(t); o.stop(t + ms / 1000);
+}
+const beep = {
+  ok: () => tone(1400, 70),
+  loc: () => { tone(900, 80); tone(1500, 90, 0.1); },
+  save: () => { tone(1200, 60); tone(1800, 80, 0.08); },
+  warn: () => { tone(600, 150); if (navigator.vibrate) navigator.vibrate(120); },
+  err: () => { tone(260, 220); tone(260, 220, 0.3); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
+};
+let toastTimer;
+function toast(msg, kind = 'info', ms = 2200) {
+  const t = $('toast'); t.textContent = msg; t.className = 'show ' + kind;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = kind, ms);
+}
+
+/* ---------- core logic ---------- */
+function norm(raw) {
+  let c = String(raw || '').replace(/[\x00-\x1F\x7F]/g, '').trim();
+  if (S.settings.upper) c = c.toUpperCase();
+  return c;
+}
+function isLocationCode(code) {
+  const p = S.settings.locPattern;
+  if (!p) return false;
+  try { return new RegExp(p, 'i').test(code); } catch (e) { return false; }
+}
+function qtyValid() { return S.qty !== '' && S.qty !== '.' && !isNaN(parseFloat(S.qty)); }
+function priorQty(loc, item) { return round(S.lines.filter(l => l.loc === loc && l.item === item).reduce((a, l) => a + l.qty, 0)); }
+
+function handleScan(raw) {
+  if (modalOpen()) return;
+  const code = norm(raw);
+  if (!code) { if (S.pending && qtyValid()) commitQty(); return; }
+
+  if (!S.location) { setLocation(code); return; }
+
+  if (isLocationCode(code)) {
+    if (S.pending) { if (qtyValid()) commitQty(); else cancelPending(true); }
+    setLocation(code); return;
+  }
+  if (code === S.location) { beep.warn(); toast('That is the current location', 'warn'); return; }
+
+  if (S.pending) {
+    if (qtyValid()) commitQty();
+    else { beep.err(); toast('Enter a quantity for ' + S.pending + ' first', 'err', 3000); return; }
+  }
+  if (hasItems() && !ITEMS[code]) { unknownItem(code); return; }
+  startItem(code);
+}
+
+function setLocation(code) {
+  S.location = code; S.pending = null; S.qty = ''; save(); render();
+  beep.loc(); toast('Location ' + code, 'info', 1500);
+  const lb = $('locBar'); lb.classList.add('flash'); setTimeout(() => lb.classList.remove('flash'), 500);
+}
+function startItem(code) { S.pending = code; S.qty = ''; save(); render(); beep.ok(); }
+function commitQty() {
+  const q = round(parseFloat(S.qty));
+  const line = { id: S.seq++, loc: S.location, item: S.pending, qty: q, ts: Date.now(), counter: S.settings.counter };
+  S.lines.push(line); S.lastNew = line.id;
+  const total = priorQty(line.loc, line.item);
+  S.pending = null; S.qty = ''; save(); render(); beep.save();
+  toast('Saved ' + line.item + ' × ' + q + (total !== q ? '  (total here ' + total + ')' : ''), 'ok', 1600);
+}
+function cancelPending(silent) { const p = S.pending; S.pending = null; S.qty = ''; save(); render(); if (!silent) toast('Cancelled ' + p, 'warn'); }
+
+function newLocation() {
+  if (S.pending) { if (qtyValid()) commitQty(); else cancelPending(true); }
+  S.location = null; save(); render(); beep.ok();
+}
+function undoLast() {
+  if (!S.lines.length) return;
+  const l = S.lines[S.lines.length - 1];
+  modal(`<h2>Undo last entry?</h2><p><b>${esc(l.item)}</b> × <b>${l.qty}</b> in ${esc(l.loc)}</p>
+    <div class="btns"><button class="danger" data-a="yes">Remove it</button><button data-a="no">Keep it</button></div>`, el => {
+    el.querySelector('[data-a=yes]').onclick = () => { S.lines.pop(); save(); closeModal(); render(); toast('Removed ' + l.item, 'warn'); };
+    el.querySelector('[data-a=no]').onclick = closeModal;
+  });
+}
+
+function keypad(k) {
+  if (!S.pending) return;
+  if (k === 'save') { if (qtyValid()) commitQty(); else { beep.err(); toast('Enter a quantity', 'err'); } return; }
+  if (k === 'back') S.qty = S.qty.slice(0, -1);
+  else if (k === 'clear') S.qty = '';
+  else if (k === '.') { if (!S.qty.includes('.')) S.qty = (S.qty || '0') + '.'; }
+  else if (S.qty.length < 9) S.qty = (S.qty === '0' ? '' : S.qty) + k;
+  save(); renderQty();
+}
+
+/* ---------- rendering ---------- */
+function render() {
+  const st = S.settings;
+  const locs = new Set(S.lines.map(l => l.loc));
+  $('sub').textContent = `${st.warehouse}${st.counter ? ' · ' + st.counter : ''} · ${S.lines.length} lines · ${locs.size} loc`;
+
+  const lb = $('locBar');
+  lb.classList.toggle('empty', !S.location);
+  $('locVal').textContent = S.location || 'None — scan a location';
+
+  const prompt = $('prompt'), qp = $('qtyPanel');
+  if (!S.location) {
+    prompt.hidden = false; qp.hidden = true;
+    prompt.innerHTML = `<div class="big">Scan a LOCATION</div><div class="small">Scan the shelf or bin barcode to start</div>`;
+  } else if (S.pending) {
+    prompt.hidden = true; qp.hidden = false; renderQty();
+  } else {
+    prompt.hidden = false; qp.hidden = true;
+    prompt.innerHTML = `<div class="big">Scan an ITEM</div><div class="small">or tap <b>New Location</b> when this shelf is done</div>`;
+  }
+  $('newLocBtn').disabled = !S.location;
+  $('undoBtn').disabled = !S.lines.length;
+
+  const here = S.location ? S.lines.filter(l => l.loc === S.location) : [];
+  $('listTitle').textContent = S.location ? `Counted in ${S.location}` : 'Last location counted';
+  const shown = S.location ? here : (() => { const last = S.lines[S.lines.length - 1]; return last ? S.lines.filter(l => l.loc === last.loc) : []; })();
+  $('listTotal').textContent = shown.length ? `${shown.length} lines` : '';
+  $('rows').innerHTML = shown.length
+    ? shown.slice().reverse().map(rowHtml).join('')
+    : `<div class="emptyrow">${S.location ? 'No items counted here yet' : 'Nothing counted yet'}</div>`;
+  S.lastNew = null;
+}
+function rowHtml(l) {
+  const d = ITEMS[l.item] || '';
+  return `<div class="row${l.id === S.lastNew ? ' new' : ''}" data-id="${l.id}">
+    <div class="l"><div class="i">${esc(l.item)}</div>${d ? `<div class="d">${esc(d)}</div>` : ''}</div>
+    <div class="q">${l.qty}</div></div>`;
+}
+function renderQty() {
+  $('pItem').textContent = S.pending;
+  $('pDesc').textContent = ITEMS[S.pending] || '';
+  const p = priorQty(S.location, S.pending);
+  $('pPrior').textContent = p ? `Already counted ${p} here — this will be added` : '';
+  const d = $('qtyDisp'); d.textContent = S.qty || '0'; d.classList.toggle('empty', !S.qty);
+}
+
+/* ---------- modals ---------- */
+const modalOpen = () => !$('modal').hidden;
+function modal(html, mount) { $('sheet').innerHTML = html; $('modal').hidden = false; if (mount) mount($('sheet')); }
+function closeModal() { $('modal').hidden = true; $('sheet').innerHTML = ''; focusScan(); }
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+function unknownItem(code) {
+  beep.warn();
+  modal(`<h2>Not in item list</h2><p><b>${esc(code)}</b> isn't a known Inventory ID.</p>
+    <div class="btns">
+      <button class="primary" data-a="count">Count it anyway</button>
+      <button data-a="loc">It's a location — switch to it</button>
+      <button data-a="cancel">Cancel</button></div>`, el => {
+    el.querySelector('[data-a=count]').onclick = () => { closeModal(); startItem(code); };
+    el.querySelector('[data-a=loc]').onclick = () => { closeModal(); setLocation(code); };
+    el.querySelector('[data-a=cancel]').onclick = closeModal;
+  });
+}
+
+function editLine(id) {
+  const l = S.lines.find(x => x.id === id); if (!l) return;
+  modal(`<h2>Edit count</h2><p><b>${esc(l.item)}</b> in ${esc(l.loc)}<br><span style="color:var(--muted);font-size:13px">${new Date(l.ts).toLocaleString()}</span></p>
+    <label>Quantity</label><input type="text" inputmode="decimal" id="eq" value="${l.qty}">
+    <div class="btns"><button class="go" data-a="save">Save</button><button class="danger" data-a="del">Delete line</button><button data-a="cancel">Cancel</button></div>`, el => {
+    const inp = el.querySelector('#eq'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+    el.querySelector('[data-a=save]').onclick = () => {
+      const v = parseFloat(inp.value);
+      if (isNaN(v) || v < 0) { toast('Enter a valid quantity', 'err'); return; }
+      l.qty = round(v); save(); closeModal(); render(); toast('Updated', 'ok');
+    };
+    el.querySelector('[data-a=del]').onclick = () => { S.lines = S.lines.filter(x => x.id !== id); save(); closeModal(); render(); toast('Deleted', 'warn'); };
+    el.querySelector('[data-a=cancel]').onclick = closeModal;
+  });
+}
+
+function menu() {
+  modal(`<h2>Menu</h2><div class="btns menu">
+    <button data-a="all">📋 All counts</button>
+    <button data-a="export" class="primary">⬇ Export for Acumatica</button>
+    <button data-a="items">📦 Item list${hasItems() ? ' (' + Object.keys(ITEMS).length + ')' : ''}</button>
+    <button data-a="settings">⚙ Settings</button>
+    <button data-a="help">❓ Scanner setup help</button>
+    <button data-a="clear" class="danger">🗑 Start a new count (clear all)</button>
+    <button data-a="close">Close</button></div>`, el => {
+    const on = (a, f) => el.querySelector(`[data-a=${a}]`).onclick = f;
+    on('all', allCounts); on('export', exportView); on('items', itemsView); on('settings', settingsView);
+    on('help', helpView); on('clear', clearView); on('close', closeModal);
+  });
+}
+
+function allCounts() {
+  modal(`<h2>All counts</h2><input type="text" id="flt" placeholder="Filter by location or item…" autocapitalize="characters">
+    <div id="allList" style="margin-top:10px"></div><div class="btns"><button data-a="close">Close</button></div>`, el => {
+    const draw = () => {
+      const f = el.querySelector('#flt').value.trim().toUpperCase();
+      const byLoc = new Map();
+      S.lines.forEach(l => { if (!f || l.loc.toUpperCase().includes(f) || l.item.toUpperCase().includes(f)) { if (!byLoc.has(l.loc)) byLoc.set(l.loc, []); byLoc.get(l.loc).push(l); } });
+      el.querySelector('#allList').innerHTML = byLoc.size ? [...byLoc].map(([loc, ls]) =>
+        `<div class="rows" style="margin-bottom:8px"><div class="grp"><span>${esc(loc)}</span><span>${ls.length} lines</span></div>${ls.map(rowHtml).join('')}</div>`).join('')
+        : '<div class="emptyrow">No matching counts</div>';
+    };
+    el.querySelector('#flt').oninput = draw; draw();
+    el.querySelector('#allList').onclick = e => { const r = e.target.closest('.row'); if (r) editLine(+r.dataset.id); };
+    el.querySelector('[data-a=close]').onclick = closeModal;
+  });
+}
+
+/* ---------- export ---------- */
+const csvCell = v => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+const toCSV = rows => rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+function summaryRows() {
+  const m = new Map();
+  S.lines.forEach(l => { const k = l.loc + '\u0000' + l.item; m.set(k, round((m.get(k) || 0) + l.qty)); });
+  const rows = [...m].map(([k, q]) => { const [loc, item] = k.split('\u0000'); return [loc, item, q]; })
+    .sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }) || a[1].localeCompare(b[1], undefined, { numeric: true }));
+  return [['Location', 'Inventory ID', 'Physical Quantity'], ...rows];
+}
+function detailRows() {
+  return [['Warehouse', 'Location', 'Inventory ID', 'Description', 'Quantity', 'Counted At', 'Counter'],
+    ...S.lines.map(l => [S.settings.warehouse, l.loc, l.item, ITEMS[l.item] || '', l.qty, new Date(l.ts).toLocaleString(), l.counter || ''])];
+}
+function stamp() { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; }
+function fileName(kind) { return `PI_${S.settings.warehouse.replace(/\W+/g, '')}_${kind}_${stamp()}.csv`; }
+function download(name, text) {
+  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  toast('Downloaded ' + name, 'ok', 3000);
+}
+async function share(name, text) {
+  try {
+    const file = new File([text], name, { type: 'text/csv' });
+    await navigator.share({ files: [file], title: name });
+  } catch (e) { if (e.name !== 'AbortError') toast('Sharing not available — use Download', 'warn'); }
+}
+function exportView() {
+  const sum = summaryRows(), locs = new Set(S.lines.map(l => l.loc));
+  const pend = S.pending ? `<p style="color:var(--red)"><b>Note:</b> ${esc(S.pending)} is waiting for a quantity and isn't included.</p>` : '';
+  const canShare = !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.csv', { type: 'text/csv' })] }));
+  modal(`<h2>Export for Acumatica</h2>
+    <div class="stat"><div><b>${locs.size}</b>locations</div><div><b>${sum.length - 1}</b>item/loc rows</div><div><b>${S.lines.length}</b>scans</div></div>
+    ${pend}
+    <p><b>Summary</b> has one row per location + item, with duplicate scans added together. It's the file to upload on <b>Physical Inventory Review (IN305010)</b>.</p>
+    <p><b>Detail</b> lists every entry with its time and counter, for audit or recounts.</p>
+    <div class="btns">
+      <button class="go" data-a="sum">⬇ Download summary (upload file)</button>
+      <button data-a="det">⬇ Download detail</button>
+      ${canShare ? '<button class="primary" data-a="share">📤 Share / email summary</button>' : ''}
+      <button data-a="close">Close</button></div>`, el => {
+    el.querySelector('[data-a=sum]').onclick = () => download(fileName('summary'), toCSV(sum));
+    el.querySelector('[data-a=det]').onclick = () => download(fileName('detail'), toCSV(detailRows()));
+    if (canShare) el.querySelector('[data-a=share]').onclick = () => share(fileName('summary'), toCSV(sum));
+    el.querySelector('[data-a=close]').onclick = closeModal;
+  });
+}
+
+/* ---------- item list ---------- */
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ',' || c === '\t') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+function itemsView() {
+  const n = Object.keys(ITEMS).length;
+  modal(`<h2>Item list</h2>
+    <p>Optional. Load a CSV exported from Acumatica with <b>Inventory ID</b> in the first column and <b>Description</b> in the second. The app then shows descriptions and flags barcodes it doesn't recognise.</p>
+    <p>Currently loaded: <b>${n}</b> items.</p>
+    <input type="file" id="itemFile" accept=".csv,.txt,text/csv" style="margin:8px 0">
+    <div class="btns"><button data-a="clr" ${n ? '' : 'disabled'}>Remove item list</button><button data-a="close">Close</button></div>`, el => {
+    el.querySelector('#itemFile').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      const rows = parseCSV(await f.text()).filter(r => r[0] && r[0].trim());
+      if (rows.length && /inventory|item|id/i.test(rows[0][0]) && rows[0][0].length < 30 && !/\d/.test(rows[0][0])) rows.shift();
+      const m = {}; rows.forEach(r => { m[norm(r[0])] = (r[1] || '').trim(); });
+      ITEMS = m;
+      try { localStorage.setItem(LS_ITEMS, JSON.stringify(ITEMS)); toast(`Loaded ${Object.keys(m).length} items`, 'ok'); }
+      catch (err) { toast('Item list too large to store on device', 'err'); }
+      closeModal(); render();
+    };
+    el.querySelector('[data-a=clr]').onclick = () => { ITEMS = {}; try { localStorage.removeItem(LS_ITEMS); } catch (e) {} closeModal(); render(); toast('Item list removed', 'warn'); };
+    el.querySelector('[data-a=close]').onclick = closeModal;
+  });
+}
+
+/* ---------- settings / help / clear ---------- */
+function settingsView() {
+  const s = S.settings;
+  modal(`<h2>Settings</h2>
+    <label>Counter name / initials</label><input type="text" id="sCounter" value="${esc(s.counter)}">
+    <label>Warehouse</label><input type="text" id="sWh" value="${esc(s.warehouse)}" autocapitalize="characters">
+    <label>Location barcode pattern (optional regex)</label><input type="text" id="sPat" value="${esc(s.locPattern)}" placeholder="e.g. ^[A-Z]\\d{2}-  or  ^LOC">
+    <p style="font-size:13px;color:var(--muted)">If set, scanning any barcode that matches automatically switches to that location, so counters don't have to tap New Location.</p>
+    <label class="check"><input type="checkbox" id="sUp" ${s.upper ? 'checked' : ''}> Convert scans to UPPERCASE</label>
+    <label class="check"><input type="checkbox" id="sSnd" ${s.sound ? 'checked' : ''}> Beep on scan</label>
+    <div class="btns"><button class="go" data-a="save">Save</button><button data-a="close">Cancel</button></div>`, el => {
+    el.querySelector('[data-a=save]').onclick = () => {
+      const pat = el.querySelector('#sPat').value.trim();
+      if (pat) { try { new RegExp(pat); } catch (e) { toast('Pattern is not a valid regex', 'err'); return; } }
+      Object.assign(s, { counter: el.querySelector('#sCounter').value.trim(), warehouse: el.querySelector('#sWh').value.trim().toUpperCase() || 'MAIN',
+        locPattern: pat, upper: el.querySelector('#sUp').checked, sound: el.querySelector('#sSnd').checked });
+      save(); closeModal(); render(); toast('Settings saved', 'ok');
+    };
+    el.querySelector('[data-a=close]').onclick = closeModal;
+  });
+}
+function helpView() {
+  modal(`<h2>Zebra TC21 scanner setup</h2>
+    <p>Set this up once in the <b>DataWedge</b> app so scans are typed into this page:</p>
+    <ol>
+      <li>Open <b>DataWedge</b> → ⋮ menu → <b>New profile</b> → name it <code>PI Count</code>.</li>
+      <li><b>Associated apps</b> → ⋮ → New app/activity → <code>com.android.chrome</code> → <code>*</code>.</li>
+      <li><b>Barcode input</b>: Enabled. Under Decoders, make sure your label symbology (e.g. Code 128 / Code 39) is on.</li>
+      <li><b>Keystroke output</b>: Enabled → <b>Basic data formatting</b>: Enable, <b>Send data</b> ✓, <b>Send ENTER key</b> ✓.</li>
+      <li><b>Intent output</b>: Disabled.</li>
+    </ol>
+    <p>If characters go missing from scans, set Keystroke output → <b>Inter character delay</b> to about 10–20 ms.</p>
+    <p>In Chrome, use ⋮ → <b>Add to Home screen</b> for a full-screen icon. Counts are saved on this device as you go and survive closing the browser. Clearing Chrome's site data erases them, so export before doing that.</p>
+    <div class="btns"><button data-a="close">Close</button></div>`, el => el.querySelector('[data-a=close]').onclick = closeModal);
+}
+function clearView() {
+  modal(`<h2>Start a new count?</h2>
+    <p>This permanently deletes all <b>${S.lines.length}</b> counted lines on this device. <b>Export first</b> if you haven't.</p>
+    <label>Type CLEAR to confirm</label><input type="text" id="cc" autocapitalize="characters">
+    <div class="btns"><button class="danger" data-a="yes">Delete all counts</button><button data-a="no">Cancel</button></div>`, el => {
+    el.querySelector('[data-a=yes]').onclick = () => {
+      if (el.querySelector('#cc').value.trim().toUpperCase() !== 'CLEAR') { toast('Type CLEAR to confirm', 'err'); return; }
+      const keep = S.settings; S = defaults(); S.settings = keep; save(); closeModal(); render(); toast('All counts cleared', 'warn');
+    };
+    el.querySelector('[data-a=no]').onclick = closeModal;
+  });
+}
+
+/* ---------- input wiring ---------- */
+const scan = $('scan');
+let manual = false;
+function focusScan() { if (!modalOpen() && document.activeElement !== scan) scan.focus({ preventScroll: true }); }
+
+scan.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    e.preventDefault();
+    const v = scan.value; scan.value = '';
+    if (manual) { manual = false; scan.inputMode = 'none'; scan.blur(); setTimeout(focusScan, 50); }
+    handleScan(v);
+  }
+});
+// Fallback: keystrokes arriving while nothing has focus get routed into the scan box.
+document.addEventListener('keydown', e => {
+  if (modalOpen() || e.target === scan) return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'Enter') { e.preventDefault(); const v = scan.value; scan.value = ''; handleScan(v); focusScan(); }
+  else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) { e.preventDefault(); scan.value += e.key; focusScan(); }
+});
+
+$('kbBtn').addEventListener('click', () => {
+  manual = true; scan.inputMode = 'text'; scan.blur();
+  setTimeout(() => { scan.focus(); }, 30);
+  toast('Type the code and press Enter/Go', 'info');
+});
+
+// Keep focus on the scan box: buttons don't steal it, and it's regained after taps.
+document.querySelectorAll('#keypad button, #newLocBtn, #undoBtn, #cancelItem').forEach(b => b.addEventListener('mousedown', e => e.preventDefault()));
+$('keypad').addEventListener('click', e => { const b = e.target.closest('button'); if (b) keypad(b.dataset.k); });
+$('newLocBtn').addEventListener('click', newLocation);
+$('undoBtn').addEventListener('click', undoLast);
+$('cancelItem').addEventListener('click', () => cancelPending(false));
+$('menuBtn').addEventListener('click', menu);
+$('rows').addEventListener('click', e => { const r = e.target.closest('.row'); if (r) editLine(+r.dataset.id); });
+document.addEventListener('pointerdown', unlockAudio, { capture: true });
+document.addEventListener('click', () => { if (!manual) setTimeout(focusScan, 0); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) focusScan(); });
+setInterval(() => { if (!manual) focusScan(); }, 1000);
+
+render();
+focusScan();
+if (!S.settings.counter && !S.lines.length) setTimeout(settingsView, 300);
+})();
+</script>
+</body>
+</html>
